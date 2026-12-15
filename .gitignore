@@ -2,6 +2,7 @@
 .venv/
 .meetings/
 __pycache__/
+tmp/
 
 # datasets too big for git, but reproducibles from the other instances
 data/dataset/starlink/intermediate/starlink_visibility_windows.csv
