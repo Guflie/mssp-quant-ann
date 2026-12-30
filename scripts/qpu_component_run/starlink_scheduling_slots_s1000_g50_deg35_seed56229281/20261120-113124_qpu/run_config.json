@@ -1,0 +1,57 @@
+{
+  "created": "2026-11-20T11:31:24",
+  "mode": "qpu",
+  "source_pickle": "scripts\\cop_components_export\\starlink_scheduling_slots_s1000_g50_deg35_seed56229281_components.pkl",
+  "export_metadata": {
+    "source_csv": "data/exp_datasets/slots_g50_strat_seed56229281/starlink_scheduling_slots_s1000_g50_deg35_seed56229281.csv",
+    "created": "2026-11-20T09:15:41",
+    "git_commit": "d2c1d2b94c3ee1d873b95c4979d3cbdfd04a1a2f",
+    "src_dirty": false,
+    "satellites": 1000,
+    "input_slots": 447420,
+    "dominated_slots": 444602,
+    "components_total": 587,
+    "min_qubo_vars": 200,
+    "qubo_encodings": [
+      "domain_wall",
+      "one_hot"
+    ],
+    "qubo_parameters": {
+      "penalty_onehot": 10.0,
+      "penalty_conflict": 10.0,
+      "penalty_chain": null,
+      "assignment_gain": 5.0
+    },
+    "decomposed": false,
+    "decomposition_settings": null
+  },
+  "components": [
+    "component_001",
+    "component_002"
+  ],
+  "encoding": "domain_wall",
+  "solver": "Advantage2_system1",
+  "topology": {
+    "type": "zephyr",
+    "shape": [
+      12,
+      4
+    ]
+  },
+  "num_reads": 100,
+  "annealing_time_us": 20.0,
+  "chain_strength_prefactor": 0.3,
+  "qpu_params": {},
+  "budget_seconds": 5.0,
+  "seed": 0,
+  "embedding_tries": 20,
+  "embedding_timeout": 600.0,
+  "config_file": "D:\\Projects\\mmsp-quant-ann\\results\\_config.json",
+  "settings_from_config": {
+    "num_reads": 100,
+    "qpu_time_budget_seconds": 5.0
+  },
+  "git_commit": "d2c1d2b94c3ee1d873b95c4979d3cbdfd04a1a2f",
+  "src_dirty": false,
+  "qpu_access_time_us": 52587.2
+}

@@ -1,0 +1,2 @@
+component_id,satellites,slots,qubo_variables,qubo_couplers,conflict_pairs,embedding_status
+component_001,299,1645,1645,5252,2271,minorminer found no embedding (raise --timeout / --tries)
