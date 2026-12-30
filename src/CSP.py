@@ -22,6 +22,9 @@ CSP                         := constraint graph over CSP_Variable objects
 The reduction and decomposition algorithms working on this model are in CSP_decomposition.py.
 """
 
+from __future__ import annotations   # annotations such as -> Timeslot inside Timeslot need it before Python 3.14
+
+from bisect import bisect_left, bisect_right
 from dataclasses import dataclass
 import numpy as np
 
@@ -122,6 +125,15 @@ class ConflictIndex:
     by every sub-problem derived from it. Overlaps are computed once, when a satellite's slots are
     registered, and only against slots on the same antenna (the only ones that can overlap).
 
+    start-time sorted antenna slots
+    ---------------------------------------------------------
+    But two slots t, u can conflict only if they start close to each other. 
+    With reach = the largest (duration + reconfiguration) of the antenna's slots, every slot
+    conflicting with slot t starts in the open interval (t.start - reach, t.end + t.reconfiguration).
+    Keeping each antenna's slots sorted by start, that interval is found by binary search
+    (bisect), and only the slots inside it are tested with Timeslot.overlap. This allows to test
+    only a bunch of neighbors instead of the full set.
+
     Attributes
     ----------
     conflicts : dict[Timeslot, set[Timeslot]] := slot -> slots of other satellites conflicting with it
@@ -131,7 +143,11 @@ class ConflictIndex:
     def __init__(self) ->None:
         self.conflicts :dict[Timeslot, set[Timeslot]] = {}
         self.owner :dict[Timeslot, str] = {}
+        # per antenna index: the registered slots sorted by start_s, their start times (same order, for
+        # bisect) and the largest duration + reconfiguration among them (the "reach" above)
         self._by_antenna :dict[str, list[Timeslot]] = {}
+        self._starts :dict[str, list[int]] = {}
+        self._reach :dict[str, int] = {}
 
     def register(self, name :str, slots :set[Timeslot]) ->None:
         """
@@ -145,12 +161,25 @@ class ConflictIndex:
                 continue
             self.owner[t] = name
             self.conflicts[t] = set()
-            same_antenna = self._by_antenna.setdefault(t.antenna_id, [])
-            for u in same_antenna:
+            antenna = t.antenna_id
+            same_antenna = self._by_antenna.setdefault(antenna, [])
+            starts = self._starts.setdefault(antenna, [])
+            reach = max(self._reach.get(antenna, 0), t.end_s - t.start_s + t.reconfiguration_s)
+            self._reach[antenna] = reach
+
+            # only the slots starting in (t.start - reach, t.end + t.reconfiguration) can conflict
+            # with t (see the class docstring); each candidate is still checked with overlap
+            lo = bisect_right(starts, t.start_s - reach)
+            hi = bisect_left(starts, t.end_s + t.reconfiguration_s)
+            for u in same_antenna[lo:hi]:
                 if self.owner[u] != name and Timeslot.overlap(t, u):
                     self.conflicts[t].add(u)
                     self.conflicts[u].add(t)
-            same_antenna.append(t)
+
+            # insert t keeping the antenna's slots sorted by start
+            position = bisect_right(starts, t.start_s)
+            starts.insert(position, t.start_s)
+            same_antenna.insert(position, t)
 
 
 class CSP:

@@ -23,6 +23,7 @@ ac3                        := arc-consistency preprocessing; no longer used in t
 """
 
 import math
+from bisect import bisect_left
 from collections import deque
 from itertools import combinations
 from typing import Any
@@ -65,11 +66,31 @@ def dominance_reduction(csp :CSP, slot_weight :dict[str, float]) ->int:
     Removing timeslots shrinks the conflicts of the other satellites, so new dominations can
     appear: the check is repeated until a full pass removes nothing.
     Modifies the domains in-place. Returns the number of removed timeslots.
+
+    Why not simply compare every pair of timeslots of a satellite
+    -------------------------------------------------------------
+    That is O(d^2) subset tests per satellite (d = domain size) on every pass, and most of those 
+    pairs can never dominate each other; three exact shortcuts skip them in order to gain 
+    exection time:
+      1. Timeslots without conflicts: in this case only the weight is relevant, and the timeslot
+         having the largest weight is selected (and with the larger slot_id as tie-breaker).
+      2. Timeslots with conflicts: some timeslot A can conflict with another timeslot B only if
+         they are close in time (and on the same antenna), therefore we can compare each slot B
+         only with other timeslots A in the range |A.start - B.start| < 2*reach (see CSP.py). 
+      3. Timeslot with removed conflicts: suppose some timeslot K is removed from the satellite 
+         domain after the first pass; then satellite Z loses all conflicts with it and its domain
+         might change as well.
+    A pass removes the set of all the dominated timeslots, whatever order they are checked in:
+    dominance is a strict order (the slot_id tie-break makes it asymmetric, and it is
+    transitive), so every dominated a is also dominated by some undominated timeslot, which stays.
     """
     # a conflict with a timeslot that is no longer in any domain cannot be violated, so it must
     # not count against a timeslot: live[t] = conflicts of t restricted to the current domains,
     # shrinking as slots are removed
     live = {t: csp.conflicting_values(v, t) for v in csp.vars for t in v.domain}
+    # the largest duration + reconfiguration: conflicting timeslots start less than reach apart.
+    # The live timeslots are a superset of every later domain, so reach stays valid in all passes
+    reach = max((t.end_s - t.start_s + t.reconfiguration_s for t in live), default=0)
 
     def _dominates(b :Timeslot, a :Timeslot) ->bool:
         """True if b (same satellite as a) can replace a in any schedule without loss."""
@@ -82,30 +103,59 @@ def dominance_reduction(csp :CSP, slot_weight :dict[str, float]) ->int:
         # be removed: the slot_id tie-break makes the relation asymmetric, so only one is removed
         return wb > wa or live[b] < live[a] or b.slot_id < a.slot_id
 
+    def _dominated(v :CSP_Variable) ->set[Timeslot]:
+        """The timeslots of V dominated by another timeslot of V (only the same satellite's
+        timeslots are compared: a schedule using a can switch to b)."""
+        dominated :set[Timeslot] = set()
+
+        # shortcut 1: timeslots without live conflicts, represented by the best of them
+        free = [t for t in v.domain if not live[t]]
+        if free:
+            best = min(free, key=lambda t: (-slot_weight[t.slot_id], t.slot_id))
+            dominated.update(a for a in v.domain if a is not best and _dominates(best, a))
+
+        # shortcut 2: timeslots with live conflicts, compared only within antenna and time window
+        by_antenna :dict[str, list[Timeslot]] = {}
+        for t in v.domain:
+            if live[t]:
+                by_antenna.setdefault(t.antenna_id, []).append(t)
+        for group in by_antenna.values():
+            group.sort(key=lambda t: t.start_s)
+            starts = [t.start_s for t in group]
+            for i, a in enumerate(group):
+                if a in dominated:
+                    continue
+                # times are integer seconds: start > a.start - 2*reach  <=>  start >= a.start - 2*reach + 1
+                lo = bisect_left(starts, a.start_s - 2 * reach + 1)
+                hi = bisect_left(starts, a.start_s + 2 * reach)
+                if any(j != i and _dominates(group[j], a) for j in range(lo, hi)):
+                    dominated.add(a)
+        return dominated
+
     removed_total = 0
+    to_check = list(csp.vars)
     while True:
         # one pass: every decision is taken on the same snapshot of live, updated only at the end
         removed :set[Timeslot] = set()
-        for v in csp.vars:
-            # only timeslots of the same satellite are compared: a schedule using a can switch to b
-            for a in v.domain:
-                # a dominator removed in this same pass is skipped: whatever removed it also dominates a
-                if any(b != a and b not in removed and _dominates(b, a) for b in v.domain):
-                    removed.add(a)
+        for v in to_check:
+            removed |= _dominated(v)
 
         # fixpoint: nothing dominated is left
         if not removed:
             return removed_total
 
-        for v in csp.vars:
+        for v in to_check:
             v.domain -= removed
         # drop the removed timeslots from the conflict sets: the other satellites now have fewer
-        # conflicts, so new dominations can appear in the next pass.
+        # conflicts, so new dominations can appear in the next pass, but only for them (shortcut 3).
         # Conflicts are symmetric, so this also removes t from live[c] before c (if removed too) is popped
+        touched :set[str] = set()
         for t in removed:
             for c in live.pop(t):
                 live[c].discard(t)
+                touched.add(csp.index.owner[c])
         removed_total += len(removed)
+        to_check = [v for v in csp.vars if v.name in touched]
 
 
 # no longer used

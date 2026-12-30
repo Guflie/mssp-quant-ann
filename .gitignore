@@ -2,6 +2,7 @@
 .venv/
 .meetings/
 __pycache__/
+tmp/
 
 # datasets too big for git, but reproducibles from the other instances
 data/dataset/starlink/starlink_scheduling_slots.csv
@@ -10,7 +11,12 @@ data/dataset/starlink/starlink_scheduling_slots.csv
 data/exp_datasets/starlink_scheduling_slots_no_usa.csv
 data/test/intermediate
 
-
 ### --- new dataset instances --- ###
 data/dataset/starlink/windows/*.csv
-data/exp_datasets/slots_g50_strat_seed65416843/*.csv
+data/dataset/starlink/windows/trimmed_windows/*.csv
+data/exp_datasets/slots/*.csv
+data/exp_datasets/components/slots_*/*.csv
+data/exp_datasets/components/slots_*/*.gz
+
+### --- instances images --- ###
+scripts/visualization/plot_cop_conflict_graph/*.png
