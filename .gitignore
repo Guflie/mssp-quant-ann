@@ -16,8 +16,8 @@ data/test/intermediate
 data/dataset/starlink/windows/*.csv
 data/dataset/starlink/windows/trimmed_windows/*.csv
 data/exp_datasets/slots/*.csv
-data/exp_datasets/components/*.csv
-data/exp_datasets/components/*.gz
+data/exp_datasets/components/slots_*/*.csv
+data/exp_datasets/components/slots_*/*.gz
 
 ### --- instances images --- ###
 scripts/visualization/plot_cop_conflict_graph/*.png
